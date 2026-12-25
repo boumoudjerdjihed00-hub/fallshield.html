@@ -1,9 +1,1243 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
-  <link rel="manifest" href="./manifest.json">
-<meta name="theme-color" content="#0f766e">
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>FallShield Band — درع السقوط الذكي</title>
-  
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#0f766e" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Cairo', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    * { -webkit-tap-highlight-color: transparent; }
+    body {
+      background: radial-gradient(circle at top, #ecfdf5 0%, #f8fafc 45%, #eef2f6 100%);
+      color: #0f172a;
+      overflow-x: hidden;
+    }
+    @keyframes alertPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(225, 29, 72, 0.45); }
+      50% { box-shadow: 0 0 0 14px rgba(225, 29, 72, 0); }
+    }
+    @keyframes bandFloat {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-3px); }
+    }
+    .alert-pulse { animation: alertPulse 1.25s infinite; }
+    .band-float { animation: bandFloat 3s ease-in-out infinite; }
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #fff !important; padding-bottom: 0 !important; }
+      .print-sheet { box-shadow: none !important; border: 2px solid #0f172a !important; }
+    }
+  </style>
+</head>
+<body class="min-h-screen font-sans antialiased pb-24">
+  <div class="mx-auto max-w-md px-3.5 pt-3 sm:max-w-lg">
+
+    <!-- ==================== HEADER ==================== -->
+    <header class="no-print sticky top-2 z-30 mb-3.5 rounded-3xl border border-slate-200/90 bg-white/95 p-3.5 shadow-sm backdrop-blur-md">
+      <!-- Brand + Bluetooth Connect -->
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-teal-700 text-white shadow-sm">
+            <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <path d="M12 3l7 4v5c0 5-3 8-7 9-4-1-7-4-7-9V7l7-4z" stroke-linejoin="round" />
+              <path d="M9.5 12.5l1.8 1.8 3.4-3.6" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <h1 class="truncate text-base font-extrabold text-slate-900 sm:text-lg">FallShield Band</h1>
+            <p class="truncate text-[11px] font-bold text-teal-800">درع السقوط الذكي — غليزان — برمادية</p>
+          </div>
+        </div>
+
+        <button
+          id="btn-ble-connect"
+          type="button"
+          class="flex shrink-0 items-center gap-1.5 rounded-2xl border border-slate-200 bg-slate-50 px-3 py-2 text-[11px] font-extrabold text-slate-700 shadow-sm transition hover:bg-sky-50 hover:text-sky-900 active:scale-95"
+        >
+          <svg class="h-4 w-4 text-sky-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3">
+            <path d="M6.5 6.5l11 11L12 23V1l5.5 5.5-11 11" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          <span id="ble-btn-label">ربط السوار (Bluetooth)</span>
+        </button>
+      </div>
+
+      <!-- BLE Status Bar + UUID Modal Button -->
+      <div class="mt-2.5 flex items-center justify-between gap-2 rounded-2xl bg-slate-50 px-3 py-1.5 ring-1 ring-slate-200">
+        <div class="flex items-center gap-2 min-w-0">
+          <span id="ble-dot" class="h-2.5 w-2.5 shrink-0 rounded-full bg-slate-400"></span>
+          <span id="ble-status-text" class="truncate text-[11px] font-bold text-slate-700">غير متصل بالسوار</span>
+        </div>
+        <button
+          id="btn-ble-info"
+          type="button"
+          class="shrink-0 rounded-lg bg-white px-2 py-0.5 text-[10px] font-extrabold text-teal-700 ring-1 ring-slate-200 hover:bg-teal-50"
+        >
+          UUID / Arduino
+        </button>
+      </div>
+
+      <!-- Mode Switcher -->
+      <div class="mt-2.5 grid grid-cols-2 gap-1 rounded-2xl bg-slate-100 p-1">
+        <button id="mode-real-btn" type="button" class="rounded-xl py-2 text-xs font-bold text-slate-600 transition">
+          الوضع الحقيقي (BLE)
+        </button>
+        <button id="mode-demo-btn" type="button" class="rounded-xl bg-white py-2 text-xs font-extrabold text-amber-800 shadow-sm transition">
+          وضع اللجنة التجريبي
+        </button>
+      </div>
+
+      <!-- Top Role Navigation -->
+      <div class="mt-2 grid grid-cols-3 gap-1 rounded-2xl bg-slate-100/80 p-1">
+        <button type="button" data-role="band" class="role-btn rounded-xl bg-white py-1.5 text-xs font-extrabold text-teal-800 shadow-sm">
+          السوار (المسن)
+        </button>
+        <button type="button" data-role="companion" class="role-btn rounded-xl py-1.5 text-xs font-bold text-slate-600">
+          المرافق (العائلة)
+        </button>
+        <button type="button" data-role="doctor" class="role-btn rounded-xl py-1.5 text-xs font-bold text-slate-600">
+          الطبيب (السجل)
+        </button>
+      </div>
+    </header>
+
+    <!-- Toast Notification -->
+    <div
+      id="toast"
+      class="no-print pointer-events-none fixed left-1/2 top-4 z-50 hidden -translate-x-1/2 rounded-2xl bg-slate-900 px-4 py-2.5 text-center text-xs font-bold text-white shadow-xl"
+      role="status"
+    ></div>
+
+    <!-- Global Confirmed Fall Banner -->
+    <div
+      id="global-alert-bar"
+      class="no-print mb-3.5 hidden items-center justify-between gap-2 rounded-3xl border-2 border-rose-500 bg-rose-600 px-4 py-3 text-white shadow-lg alert-pulse"
+    >
+      <div class="text-xs font-extrabold leading-snug">
+        🚨 سقوط مؤكد! تم تجهيز الموقع وبطاقة الطوارئ للمرافق.
+      </div>
+      <button type="button" onclick="switchTab('emergency')" class="shrink-0 rounded-xl bg-white px-3 py-1.5 text-xs font-extrabold text-rose-700">
+        فتح SOS
+      </button>
+    </div>
+
+    <!-- Mode Notice Banner -->
+    <div
+      id="mode-notice"
+      class="no-print mb-3.5 rounded-2xl border border-amber-200 bg-amber-50 px-3.5 py-2 text-[11px] font-bold leading-snug text-amber-950"
+    >
+      وضع اللجنة التجريبي مفعّل: يمكنك محاكاة السقوط والإلغاء والسجل فوراً بدون الحاجة لسوار ESP32.
+    </div>
+
+    <!-- ==================== TAB 1: BAND (السوار / المسن) ==================== -->
+    <section id="tab-band" class="space-y-4">
+      <div class="rounded-3xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <span class="text-xs font-bold text-slate-500">حالة الأداة</span>
+            <h2 id="band-status-title" class="text-lg font-extrabold text-emerald-700 sm:text-xl">مستقر — مراقبة نشطة</h2>
+          </div>
+          <span id="band-source-pill" class="rounded-full bg-amber-100 px-3 py-1 text-[11px] font-extrabold text-amber-900">
+            تجريبي
+          </span>
+        </div>
+
+        <!-- Animated Wristband Metrics -->
+        <div class="band-float my-4 rounded-3xl bg-gradient-to-l from-slate-900 via-slate-800 to-teal-900 p-4 text-white shadow-md">
+          <div class="flex items-center justify-between gap-2">
+            <span class="rounded-full bg-white/15 px-3 py-1 text-[11px] font-bold">FallShield Prototype</span>
+            <span id="band-motion-pill" class="rounded-full bg-emerald-400/20 px-3 py-1 text-xs font-extrabold text-emerald-200">
+              حركة طبيعية
+            </span>
+          </div>
+          <div class="mt-4 grid grid-cols-3 gap-2 text-center">
+            <div class="rounded-2xl bg-white/10 p-2.5">
+              <p class="text-[11px] text-slate-300">شدة التسارع</p>
+              <p id="metric-accel" class="mt-1 text-lg font-extrabold">9.8 <span class="text-[10px] font-semibold">m/s²</span></p>
+            </div>
+            <div class="rounded-2xl bg-white/10 p-2.5">
+              <p class="text-[11px] text-slate-300">النبض</p>
+              <p id="metric-hr" class="mt-1 text-lg font-extrabold">74 <span class="text-[10px] font-semibold">BPM</span></p>
+            </div>
+            <div class="rounded-2xl bg-white/10 p-2.5">
+              <p class="text-[11px] text-slate-300">الوضعية</p>
+              <p id="metric-tilt" class="mt-1 text-base font-extrabold">قائم</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Built-in Phone Motion Sensor Card -->
+        <div class="mb-4 rounded-3xl border-2 border-teal-200 bg-teal-50/70 p-4">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-extrabold text-teal-950">حساس الهاتف المدمج - بدون شراء سوار</h3>
+              <p id="phone-sensor-status" class="mt-0.5 text-[11px] font-bold text-teal-800">
+                متوقف — اضغط للتفعيل ثم هزّ الهاتف أو أسقطه بلطف فوق وسادة.
+              </p>
+            </div>
+            <span id="phone-sensor-dot" class="h-3 w-3 shrink-0 rounded-full bg-slate-400"></span>
+          </div>
+
+          <button
+            id="btn-toggle-phone-sensor"
+            type="button"
+            class="mt-3 w-full rounded-2xl bg-teal-700 px-4 py-3.5 text-sm font-extrabold text-white shadow-sm transition hover:bg-teal-800 active:scale-[0.98]"
+          >
+            تفعيل حساس الهاتف
+          </button>
+
+          <!-- Live Acceleration Bar + Diagnostics -->
+          <div class="mt-3 rounded-2xl bg-white/95 p-3 ring-1 ring-teal-200">
+            <div class="flex items-center justify-between text-[11px] font-extrabold text-slate-700">
+              <span>قوة الحركة المباشرة</span>
+              <span id="live-accel-badge" class="text-teal-800">9.8 m/s²</span>
+            </div>
+            <div class="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-slate-200">
+              <div id="live-accel-bar" class="h-full w-1/5 rounded-full bg-emerald-500 transition-all duration-100"></div>
+            </div>
+            <p id="sensor-diagnostic" class="mt-2 text-[11px] font-bold leading-snug text-slate-600">
+              التشخيص: الحساس غير مفعّل بعد.
+            </p>
+          </div>
+
+          <!-- Sensitivity Slider (11 - 28 m/s²) -->
+          <div class="mt-3 rounded-2xl bg-white/95 p-3 ring-1 ring-teal-200">
+            <div class="flex items-center justify-between text-[11px] font-extrabold text-slate-700">
+              <span>حساسية كشف السقوط / الهزّ</span>
+              <span id="sensitivity-label" class="text-teal-800">حساسية عالية (11 m/s²)</span>
+            </div>
+            <div class="mt-2 grid grid-cols-3 gap-1.5">
+              <button type="button" data-sens="11" class="sens-preset-btn rounded-xl bg-teal-700 py-1.5 text-[11px] font-extrabold text-white shadow-sm">
+                حساسية عالية (11)
+              </button>
+              <button type="button" data-sens="16" class="sens-preset-btn rounded-xl bg-slate-100 py-1.5 text-[11px] font-bold text-slate-700">
+                متوسطة (16)
+              </button>
+              <button type="button" data-sens="22" class="sens-preset-btn rounded-xl bg-slate-100 py-1.5 text-[11px] font-bold text-slate-700">
+                عادية (22)
+              </button>
+            </div>
+            <input
+              id="sensitivity-slider"
+              type="range"
+              min="11"
+              max="28"
+              step="1"
+              value="11"
+              class="mt-2.5 w-full accent-teal-700"
+            />
+            <div class="mt-1 flex justify-between text-[10px] font-bold text-slate-500">
+              <span>11 (حساس جداً)</span>
+              <span>16 (متوسط)</span>
+              <span>28 (قوي)</span>
+            </div>
+          </div>
+
+          <!-- Auto-Dispatch Option -->
+          <div class="mt-3 grid grid-cols-2 gap-2">
+            <label class="flex items-center gap-2 rounded-2xl bg-white/95 px-3 py-2 text-[11px] font-extrabold text-slate-800 ring-1 ring-teal-200">
+              <input id="auto-send-toggle" type="checkbox" checked class="h-4 w-4 accent-rose-600" />
+              إرسال تلقائي للمرافق
+            </label>
+            <select id="preferred-channel" class="rounded-2xl border border-teal-200 bg-white px-2.5 py-2 text-[11px] font-extrabold text-slate-900">
+              <option value="whatsapp">واتساب</option>
+              <option value="sms">SMS</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Active 15-Second Fall Countdown Card -->
+        <div
+          id="countdown-panel"
+          class="mb-4 hidden rounded-3xl border-2 border-rose-500 bg-rose-50 p-4 text-center shadow-lg alert-pulse"
+        >
+          <p class="text-xs font-extrabold text-rose-900">🚨 تم رصد سقوط — عدّ تنازلي قبل إرسال الإنذار</p>
+          <p id="countdown-number" class="my-1 text-6xl font-extrabold text-rose-600">15</p>
+          <p class="text-xs font-semibold text-rose-800">اضغط الزر الأخضر إذا كنت بخير لإلغاء الإنذار الكاذب</p>
+          <div class="mt-3 grid grid-cols-1 gap-2">
+            <button
+              id="btn-cancel-fall"
+              type="button"
+              class="w-full rounded-2xl bg-emerald-600 px-4 py-4 text-base font-extrabold text-white shadow-md active:scale-95"
+            >
+              أنا بخير — إلغاء الإنذار
+            </button>
+            <button
+              id="btn-confirm-now"
+              type="button"
+              class="w-full rounded-2xl border-2 border-rose-300 bg-white px-4 py-2.5 text-xs font-extrabold text-rose-700 active:scale-95"
+            >
+              تأكيد السقوط فوراً
+            </button>
+          </div>
+        </div>
+
+        <!-- Manual SOS Simulation Button -->
+        <button
+          id="btn-simulate-fall"
+          type="button"
+          class="w-full rounded-2xl bg-rose-600 px-5 py-4 text-base font-extrabold text-white shadow-md transition hover:bg-rose-700 active:scale-[0.98]"
+        >
+          محاكاة سقوط الآن (SOS)
+        </button>
+
+        <!-- Real Mode Waiting Note -->
+        <div id="real-mode-panel" class="mt-3 hidden rounded-2xl border border-sky-200 bg-sky-50 p-3.5 text-center">
+          <p id="real-wait-title" class="text-xs font-extrabold text-sky-950">الوضع الحقيقي (BLE) — في انتظار السوار...</p>
+          <p class="mt-1 text-[11px] font-semibold text-sky-800">
+            اضغط «ربط السوار (Bluetooth)» بالأعلى للاتصال بقطعة <strong>ESP32-C3 + MPU6050</strong>.
+          </p>
+        </div>
+      </div>
+
+      <p class="rounded-2xl border border-slate-200 bg-white/80 px-4 py-3 text-[11px] font-bold leading-relaxed text-slate-600">
+        ملاحظة علمية للجنة: يعمل النموذج الأولي بحساس الهاتف المدمج (0 دج) لإثبات الفكرة، وتُنقل الخوارزمية في النسخة النهائية إلى سوار ESP32-C3 + MPU6050.
+      </p>
+    </section>
+
+    <!-- ==================== TAB 2: CAREGIVER / SOS (المرافق) ==================== -->
+    <section id="tab-emergency" class="hidden space-y-4">
+      <div id="sos-status-card" class="rounded-3xl border-2 border-teal-200 bg-white p-4 shadow-sm sm:p-5">
+        <div class="flex items-center justify-between gap-2">
+          <span id="sos-badge" class="rounded-full bg-teal-100 px-3 py-1 text-xs font-extrabold text-teal-800">
+            معاينة جاهزة — لا يوجد سقوط نشط
+          </span>
+          <span id="sos-coords" class="text-[11px] font-bold text-slate-500">35.7373, 0.5560</span>
+        </div>
+
+        <h2 class="mt-3 text-lg font-extrabold text-slate-900">رسالة النجدة للمرافق</h2>
+
+        <!-- Simulated Auto-Dispatch Banner -->
+        <div id="auto-dispatch-card" class="mt-3 hidden rounded-2xl border p-3.5 text-xs transition-all">
+          <div class="flex items-center justify-between gap-2">
+            <span id="auto-dispatch-title" class="font-extrabold">جاري الإرسال التلقائي إلى خادم الإشعارات...</span>
+            <span id="auto-dispatch-time" class="text-[10px] font-bold text-slate-500"></span>
+          </div>
+          <p id="auto-dispatch-detail" class="mt-1 font-semibold leading-relaxed text-slate-700">
+            (محاكاة للخادم الخلفي في النسخة التجريبية — Production Backend)
+          </p>
+        </div>
+
+        <!-- Live SOS Message Preview -->
+        <pre
+          id="sos-message-preview"
+          class="mt-3 whitespace-pre-wrap rounded-2xl bg-slate-900 p-3.5 text-xs leading-relaxed text-teal-100"
+        ></pre>
+
+        <!-- Action Buttons -->
+        <div class="mt-3.5 space-y-2">
+          <button
+            id="btn-send-wa"
+            type="button"
+            class="w-full rounded-2xl bg-emerald-600 px-4 py-3.5 text-sm font-extrabold text-white shadow-sm transition hover:bg-emerald-700 active:scale-[0.98]"
+          >
+            إرسال الرسالة الآن عبر واتساب
+          </button>
+
+          <div class="grid grid-cols-2 gap-2">
+            <button
+              id="btn-send-sms"
+              type="button"
+              class="rounded-2xl bg-sky-600 px-3 py-3 text-xs font-extrabold text-white shadow-sm active:scale-95"
+            >
+              إرسال عبر SMS
+            </button>
+            <button
+              id="btn-copy-report"
+              type="button"
+              class="rounded-2xl border-2 border-teal-700 bg-white px-3 py-3 text-xs font-extrabold text-teal-800 active:scale-95"
+            >
+              نسخ الرسالة بنقرة واحدة
+            </button>
+          </div>
+
+          <button
+            id="btn-call-emergency"
+            type="button"
+            class="w-full rounded-2xl bg-rose-600 px-4 py-3 text-xs font-extrabold text-white shadow-sm active:scale-95"
+          >
+            اتصال فوري بالطوارئ
+          </button>
+
+          <button
+            id="btn-reset-alert"
+            type="button"
+            class="w-full rounded-2xl border border-slate-200 bg-slate-50 py-2.5 text-xs font-extrabold text-slate-700"
+          >
+            إعادة ضبط حالة التنبيه
+          </button>
+        </div>
+      </div>
+
+      <!-- Editable Emergency Card Form -->
+      <div class="rounded-3xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+        <h3 class="text-base font-extrabold text-slate-900">بطاقة الطوارئ الطبية (تُحفظ تلقائياً)</h3>
+        <div class="mt-3 space-y-3">
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label for="p-name" class="mb-1 block text-xs font-bold text-slate-600">اسم المسن</label>
+              <input id="p-name" type="text" class="w-full rounded-2xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-bold" />
+            </div>
+            <div>
+              <label for="p-blood" class="mb-1 block text-xs font-bold text-slate-600">فصيلة الدم</label>
+              <select id="p-blood" class="w-full rounded-2xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-bold">
+                <option value="+B">+B</option>
+                <option value="+O">+O</option>
+                <option value="+A">+A</option>
+                <option value="+AB">+AB</option>
+                <option value="-B">-B</option>
+                <option value="-O">-O</option>
+                <option value="-A">-A</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label for="p-phone" class="mb-1 block text-xs font-bold text-slate-600">رقم هاتف المرافق</label>
+              <input id="p-phone" type="tel" class="w-full rounded-2xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-bold" />
+            </div>
+            <div>
+              <label for="p-location" class="mb-1 block text-xs font-bold text-slate-600">الموقع</label>
+              <input id="p-location" type="text" class="w-full rounded-2xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-bold" />
+            </div>
+          </div>
+
+          <div>
+            <label for="p-conditions" class="mb-1 block text-xs font-bold text-slate-600">الأمراض المزمنة</label>
+            <input id="p-conditions" type="text" class="w-full rounded-2xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-bold" />
+          </div>
+
+          <div>
+            <label for="p-meds" class="mb-1 block text-xs font-bold text-slate-600">الأدوية الحالية</label>
+            <input id="p-meds" type="text" class="w-full rounded-2xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-bold" />
+          </div>
+
+          <div>
+            <label for="p-allergies" class="mb-1 block text-xs font-bold text-slate-600">الحساسية</label>
+            <input id="p-allergies" type="text" class="w-full rounded-2xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-bold" />
+          </div>
+
+          <button id="btn-save-patient" type="button" class="w-full rounded-2xl bg-teal-700 py-3 text-sm font-extrabold text-white active:scale-95">
+            حفظ بطاقة المسن
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: DOCTOR / LOG (الطبيب) ==================== -->
+    <section id="tab-doctor" class="hidden space-y-4">
+      <div class="grid grid-cols-3 gap-2.5 text-center">
+        <div class="rounded-3xl border border-slate-200 bg-white p-3 shadow-sm">
+          <p class="text-[11px] font-bold text-slate-600">إجمالي الحالات</p>
+          <p id="stat-total" class="mt-1 text-2xl font-extrabold text-slate-900">0</p>
+        </div>
+        <div class="rounded-3xl border border-rose-100 bg-white p-3 shadow-sm">
+          <p class="text-[11px] font-bold text-rose-700">SOS مؤكد</p>
+          <p id="stat-confirmed" class="mt-1 text-2xl font-extrabold text-rose-600">0</p>
+        </div>
+        <div class="rounded-3xl border border-teal-100 bg-white p-3 shadow-sm">
+          <p class="text-[11px] font-bold text-teal-800">إنذار ملغى</p>
+          <p id="stat-cancelled" class="mt-1 text-2xl font-extrabold text-teal-700">0</p>
+        </div>
+      </div>
+
+      <div class="print-sheet rounded-3xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+          <div>
+            <span class="text-xs font-bold text-teal-700">ملخص المراجعة الطبية</span>
+            <h2 class="text-lg font-extrabold text-slate-900">سجل الحوادث — FallShield</h2>
+          </div>
+          <div class="no-print flex gap-1.5">
+            <button type="button" onclick="window.print()" class="rounded-xl border border-slate-300 bg-slate-50 px-3 py-1.5 text-xs font-extrabold text-slate-800">
+              طباعة التقرير الطبي
+            </button>
+            <button id="btn-clear-incidents" type="button" class="rounded-xl border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-extrabold text-rose-700">
+              مسح السجل
+            </button>
+          </div>
+        </div>
+
+        <div id="doctor-summary-header" class="mt-3 rounded-2xl bg-slate-50 p-3 text-xs font-semibold text-slate-700 ring-1 ring-slate-200"></div>
+
+        <ul id="incidents-list" class="mt-4 space-y-2.5"></ul>
+      </div>
+    </section>
+  </div>
+
+  <!-- ==================== BLE UUID / ARDUINO MODAL ==================== -->
+  <div
+    id="ble-modal"
+    class="no-print fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm"
+    role="dialog"
+    aria-modal="true"
+  >
+    <div class="w-full max-w-md rounded-3xl bg-white p-5 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <div>
+          <span class="rounded-full bg-sky-100 px-2.5 py-0.5 text-[11px] font-extrabold text-sky-900">ESP32-C3 + MPU6050</span>
+          <h3 class="mt-1 text-lg font-extrabold text-slate-900">إعدادات البلوتوث (Nordic UART)</h3>
+        </div>
+        <button id="btn-close-ble-modal" type="button" class="rounded-xl bg-slate-100 px-3 py-1.5 text-xs font-extrabold text-slate-700">
+          إغلاق
+        </button>
+      </div>
+
+      <div class="mt-3 space-y-2 rounded-2xl bg-slate-900 p-3.5 text-[11px] font-mono text-teal-200" dir="ltr">
+        <div><span class="text-slate-400">Service UUID:</span><br /><span class="select-all">6e400001-b5a3-f393-e0a9-e50e24dcca9e</span></div>
+        <div><span class="text-slate-400">RX Char UUID:</span><br /><span class="select-all">6e400002-b5a3-f393-e0a9-e50e24dcca9e</span></div>
+        <div><span class="text-slate-400">TX (Notify) UUID:</span><br /><span class="select-all">6e400003-b5a3-f393-e0a9-e50e24dcca9e</span></div>
+      </div>
+
+      <pre class="mt-2.5 overflow-x-auto rounded-2xl bg-slate-100 p-3 text-[10px] font-mono text-slate-800" dir="ltr">// Arduino C++ Hint (ESP32-C3 + MPU6050)
+if (totalAccel &gt; 24.0) {
+  pTxChar-&gt;setValue("{\"event\":\"fall_detected\"}");
+  pTxChar-&gt;notify();
+}</pre>
+      <p class="mt-2 text-[11px] font-bold text-amber-800">
+        يعمل Web Bluetooth على Chrome (Android / Desktop) عبر HTTPS أو localhost.
+      </p>
+    </div>
+  </div>
+
+  <!-- ==================== FIXED BOTTOM NAV ==================== -->
+  <nav class="no-print fixed bottom-0 left-0 right-0 z-40 border-t border-slate-200 bg-white/95 backdrop-blur-md">
+    <div class="mx-auto grid max-w-md grid-cols-3 gap-1 px-2 py-2 sm:max-w-lg">
+      <button type="button" data-tab="band" class="nav-btn flex flex-col items-center rounded-2xl bg-teal-50 py-2 text-xs font-extrabold text-teal-800">
+        <span>السوار</span>
+      </button>
+      <button type="button" data-tab="emergency" class="nav-btn flex flex-col items-center rounded-2xl py-2 text-xs font-bold text-slate-500">
+        <span>المرافق (SOS)</span>
+      </button>
+      <button type="button" data-tab="doctor" class="nav-btn flex flex-col items-center rounded-2xl py-2 text-xs font-bold text-slate-500">
+        <span>الطبيب (السجل)</span>
+      </button>
+    </div>
+  </nav>
+
+  <script>
+    const BLE_SERVICE_UUID = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
+    const BLE_TX_CHAR_UUID = '6e400003-b5a3-f393-e0a9-e50e24dcca9e';
+
+    const STORAGE_KEYS = {
+      incidents: 'fallshield_final_incidents_v1',
+      patient: 'fallshield_final_patient_v1',
+      prefs: 'fallshield_final_prefs_v1',
+    };
+
+    const SAMPLE_INCIDENTS = [
+      {
+        id: 'sample-1',
+        kind: 'confirmed',
+        label: 'سقوط مؤكد',
+        dateTime: 'أمس • 02:18 ص',
+        accel: 18.4,
+        hr: 112,
+        note: 'غليزان — برمادية — النهوض ليلاً نحو الحمام',
+      },
+      {
+        id: 'sample-2',
+        kind: 'cancelled',
+        label: 'إنذار ملغى',
+        dateTime: 'أمس • 11:40 ص',
+        accel: 13.2,
+        hr: 81,
+        note: 'أُلغي من المستخدم خلال 15 ثانية (جلوس سريع)',
+      },
+    ];
+
+    const state = {
+      appMode: 'demo',
+      bleState: 'disconnected',
+      bleDevice: null,
+      phoneSensorActive: false,
+      motionEventReceived: false,
+      motionDiagTimer: null,
+      sensitivityThreshold: 11,
+      accelMag: 9.8,
+      hr: 74,
+      tilt: 'قائم',
+      motionLabel: 'حركة طبيعية',
+      lastTriggerAt: 0,
+      autoSend: true,
+      preferredChannel: 'whatsapp',
+      liveCoords: null,
+      alertActive: false,
+      countdown: 0,
+      autoDispatchStatus: 'idle',
+      autoDispatchTime: '',
+      incidents: [],
+      patient: {
+        name: 'الحاج ميلود',
+        blood: '+B',
+        phone: '0775667517',
+        location: 'غليزان — برمادية — غرفة النوم قرب السرير',
+        conditions: 'ضغط دم مرتفع، سكري النوع 2',
+        meds: 'أملوديبين 5 ملغ، ميتفورمين',
+        allergies: 'البنسلين',
+      },
+    };
+
+    let countdownInterval = null;
+    let autoDispatchTimer = null;
+
+    function playAlertBeep() {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(880, ctx.currentTime);
+        gain.gain.setValueAtTime(0.14, ctx.currentTime);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.3);
+      } catch (e) {}
+      if (navigator.vibrate) navigator.vibrate([220, 100, 220]);
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => el.classList.add('hidden'), 3000);
+    }
+
+    function switchTab(tabName) {
+      ['band', 'emergency', 'doctor'].forEach((t) => {
+        document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tabName);
+      });
+      document.querySelectorAll('.nav-btn').forEach((btn) => {
+        const active = btn.dataset.tab === tabName;
+        btn.classList.toggle('bg-teal-50', active);
+        btn.classList.toggle('text-teal-800', active);
+        btn.classList.toggle('font-extrabold', active);
+        btn.classList.toggle('text-slate-500', !active);
+        btn.classList.toggle('font-bold', !active);
+      });
+      const roleMap = { band: 'band', companion: 'emergency', doctor: 'doctor' };
+      document.querySelectorAll('.role-btn').forEach((btn) => {
+        const active = btn.dataset.role === roleMap[tabName];
+        btn.classList.toggle('bg-white', active);
+        btn.classList.toggle('text-teal-800', active);
+        btn.classList.toggle('font-extrabold', active);
+        btn.classList.toggle('shadow-sm', active);
+        btn.classList.toggle('text-slate-600', !active);
+        btn.classList.toggle('font-bold', !active);
+      });
+      if (tabName === 'emergency') renderEmergencyPreview();
+      if (tabName === 'doctor') renderDoctor();
+    }
+
+    function setAppMode(mode) {
+      state.appMode = mode;
+      const realBtn = document.getElementById('mode-real-btn');
+      const demoBtn = document.getElementById('mode-demo-btn');
+      const notice = document.getElementById('mode-notice');
+      const realPanel = document.getElementById('real-mode-panel');
+      const pill = document.getElementById('band-source-pill');
+
+      if (mode === 'real') {
+        realBtn.className = 'rounded-xl bg-white py-2 text-xs font-extrabold text-sky-900 shadow-sm transition';
+        demoBtn.className = 'rounded-xl py-2 text-xs font-bold text-slate-600 transition';
+        notice.textContent = 'الوضع الحقيقي (BLE) مفعّل: التطبيق جاهز لاستقبال إشارات السوار ESP32-C3 + MPU6050 عبر البلوتوث.';
+        notice.className = 'no-print mb-3.5 rounded-2xl border border-sky-200 bg-sky-50 px-3.5 py-2 text-[11px] font-bold leading-snug text-sky-950';
+        realPanel.classList.remove('hidden');
+        pill.textContent = state.bleState === 'connected' ? 'متصل BLE' : 'بانتظار BLE';
+        pill.className = state.bleState === 'connected'
+          ? 'rounded-full bg-emerald-100 px-3 py-1 text-[11px] font-extrabold text-emerald-800'
+          : 'rounded-full bg-sky-100 px-3 py-1 text-[11px] font-extrabold text-sky-900';
+      } else {
+        demoBtn.className = 'rounded-xl bg-white py-2 text-xs font-extrabold text-amber-800 shadow-sm transition';
+        realBtn.className = 'rounded-xl py-2 text-xs font-bold text-slate-600 transition';
+        notice.textContent = 'وضع اللجنة التجريبي مفعّل: يمكنك محاكاة السقوط والإلغاء والسجل فوراً بدون الحاجة لسوار ESP32.';
+        notice.className = 'no-print mb-3.5 rounded-2xl border border-amber-200 bg-amber-50 px-3.5 py-2 text-[11px] font-bold leading-snug text-amber-950';
+        realPanel.classList.add('hidden');
+        pill.textContent = 'تجريبي';
+        pill.className = 'rounded-full bg-amber-100 px-3 py-1 text-[11px] font-extrabold text-amber-900';
+      }
+      renderBand();
+    }
+
+    function updateBleUI(status, detail) {
+      state.bleState = status;
+      const dot = document.getElementById('ble-dot');
+      const txt = document.getElementById('ble-status-text');
+      const lbl = document.getElementById('ble-btn-label');
+      if (status === 'connected') {
+        dot.className = 'h-2.5 w-2.5 shrink-0 rounded-full bg-emerald-500';
+        txt.textContent = detail || 'متصل بالسوار';
+        lbl.textContent = 'متصل ✓';
+      } else if (status === 'connecting') {
+        dot.className = 'h-2.5 w-2.5 shrink-0 rounded-full bg-amber-400 animate-pulse';
+        txt.textContent = 'جاري الاتصال بالسوار...';
+        lbl.textContent = 'جاري الربط...';
+      } else {
+        dot.className = 'h-2.5 w-2.5 shrink-0 rounded-full bg-slate-400';
+        txt.textContent = detail || 'غير متصل بالسوار';
+        lbl.textContent = 'ربط السوار (Bluetooth)';
+      }
+      if (state.appMode === 'real') setAppMode('real');
+    }
+
+    async function connectBluetoothBand() {
+      if (!navigator.bluetooth) {
+        updateBleUI('disconnected', 'المتصفح لا يدعم البلوتوث');
+        showToast('استعمل Chrome على Android أو وضع اللجنة التجريبي.');
+        return;
+      }
+      if (state.bleDevice && state.bleDevice.gatt.connected) {
+        state.bleDevice.gatt.disconnect();
+        updateBleUI('disconnected', 'غير متصل بالسوار');
+        return;
+      }
+      try {
+        updateBleUI('connecting');
+        const device = await navigator.bluetooth.requestDevice({
+          acceptAllDevices: true,
+          optionalServices: [BLE_SERVICE_UUID],
+        });
+        state.bleDevice = device;
+        device.addEventListener('gattserverdisconnected', () => {
+          updateBleUI('disconnected', 'انقطع الاتصال بالسوار');
+        });
+        const server = await device.gatt.connect();
+        const service = await server.getPrimaryService(BLE_SERVICE_UUID);
+        const txChar = await service.getCharacteristic(BLE_TX_CHAR_UUID);
+        await txChar.startNotifications();
+        txChar.addEventListener('characteristicvaluechanged', (ev) => {
+          const text = new TextDecoder('utf-8').decode(ev.target.value).trim();
+          if (text.toUpperCase() === 'FALL' || text.includes('fall_detected')) {
+            startFallCountdown('إشارة BLE من السوار');
+          } else if (text.toUpperCase() === 'CANCEL' || text.includes('cancel')) {
+            cancelFallCountdown('زر السوار الفيزيائي');
+          }
+        });
+        updateBleUI('connected', `متصل بالسوار: ${device.name || 'FallShield'}`);
+        setAppMode('real');
+        showToast('تم ربط السوار بنجاح ✓');
+      } catch (e) {
+        updateBleUI('disconnected', 'غير متصل بالسوار');
+        showToast('تعذر الاتصال — يمكنك متابعة العرض بوضع اللجنة التجريبي.');
+      }
+    }
+
+    function updateSensitivityUI() {
+      const val = Number(state.sensitivityThreshold);
+      const label = val <= 13 ? 'حساسية عالية' : val <= 19 ? 'متوسطة' : 'عادية';
+      document.getElementById('sensitivity-label').textContent = `${label} (${val} m/s²)`;
+      document.querySelectorAll('.sens-preset-btn').forEach((btn) => {
+        const match = Number(btn.dataset.sens) === val;
+        btn.className = match
+          ? 'sens-preset-btn rounded-xl bg-teal-700 py-1.5 text-[11px] font-extrabold text-white shadow-sm'
+          : 'sens-preset-btn rounded-xl bg-slate-100 py-1.5 text-[11px] font-bold text-slate-700';
+      });
+    }
+
+    function handleDeviceMotion(event) {
+      const accG = event.accelerationIncludingGravity;
+      const accLin = event.acceleration;
+      if (!accG && !accLin) return;
+
+      if (!state.motionEventReceived) {
+        state.motionEventReceived = true;
+        clearTimeout(state.motionDiagTimer);
+        const diag = document.getElementById('sensor-diagnostic');
+        diag.textContent = 'التشخيص: مستشعر الحركة يعمل ويستقبل بيانات حية ✅';
+        diag.className = 'mt-2 text-[11px] font-bold leading-snug text-emerald-700';
+      }
+
+      let totalMag = 9.8;
+      let deltaG = 0;
+      let linMag = 0;
+      if (accG && (accG.x !== null || accG.y !== null || accG.z !== null)) {
+        totalMag = Math.sqrt((accG.x || 0) ** 2 + (accG.y || 0) ** 2 + (accG.z || 0) ** 2);
+        deltaG = Math.abs(totalMag - 9.81);
+      }
+      if (accLin && (accLin.x !== null || accLin.y !== null || accLin.z !== null)) {
+        linMag = Math.sqrt((accLin.x || 0) ** 2 + (accLin.y || 0) ** 2 + (accLin.z || 0) ** 2);
+      }
+
+      const displayMag = Math.max(totalMag, 9.8 + linMag);
+      state.accelMag = displayMag;
+      document.getElementById('metric-accel').innerHTML = `${displayMag.toFixed(1)} <span class="text-[10px] font-semibold">m/s²</span>`;
+      document.getElementById('live-accel-badge').textContent = `${displayMag.toFixed(1)} m/s²`;
+
+      const threshold = Number(state.sensitivityThreshold);
+      const linThreshold = Math.max(2.0, threshold - 9.8);
+      const isSpike = totalMag >= threshold || deltaG >= linThreshold || linMag >= linThreshold;
+
+      const bar = document.getElementById('live-accel-bar');
+      bar.style.width = `${Math.min(100, Math.max(8, (displayMag / 28) * 100))}%`;
+      bar.className = isSpike
+        ? 'h-full rounded-full bg-rose-600 transition-all duration-100'
+        : displayMag >= threshold * 0.85
+          ? 'h-full rounded-full bg-amber-500 transition-all duration-100'
+          : 'h-full rounded-full bg-emerald-500 transition-all duration-100';
+
+      const now = Date.now();
+      if (isSpike && state.countdown === 0 && !state.alertActive && now - state.lastTriggerAt > 3500) {
+        state.lastTriggerAt = now;
+        startFallCountdown('حساس حركة الهاتف');
+      }
+    }
+
+    async function togglePhoneSensor() {
+      const btn = document.getElementById('btn-toggle-phone-sensor');
+      const statusEl = document.getElementById('phone-sensor-status');
+      const dot = document.getElementById('phone-sensor-dot');
+      const diag = document.getElementById('sensor-diagnostic');
+
+      if (state.phoneSensorActive) {
+        window.removeEventListener('devicemotion', handleDeviceMotion);
+        clearTimeout(state.motionDiagTimer);
+        state.phoneSensorActive = false;
+        state.motionEventReceived = false;
+        btn.textContent = 'تفعيل حساس الهاتف';
+        btn.className = 'mt-3 w-full rounded-2xl bg-teal-700 px-4 py-3.5 text-sm font-extrabold text-white shadow-sm transition hover:bg-teal-800 active:scale-[0.98]';
+        statusEl.textContent = 'متوقف — اضغط للتفعيل ثم هزّ الهاتف أو أسقطه بلطف فوق وسادة.';
+        dot.className = 'h-3 w-3 shrink-0 rounded-full bg-slate-400';
+        diag.textContent = 'التشخيص: الحساس غير مفعّل بعد.';
+        diag.className = 'mt-2 text-[11px] font-bold leading-snug text-slate-600';
+        return;
+      }
+
+      if (typeof DeviceMotionEvent === 'undefined') {
+        diag.textContent = 'التشخيص: هذا المتصفح لا يدعم DeviceMotionEvent — افتح الملف في Chrome مباشرة.';
+        diag.className = 'mt-2 text-[11px] font-bold leading-snug text-rose-700';
+        showToast('المتصفح لا يدعم مستشعر الحركة');
+        return;
+      }
+
+      if (typeof DeviceMotionEvent.requestPermission === 'function') {
+        try {
+          const perm = await DeviceMotionEvent.requestPermission();
+          if (perm !== 'granted') {
+            showToast('تم رفض إذن مستشعر الحركة');
+            return;
+          }
+        } catch (err) {
+          showToast('تعذر طلب إذن مستشعر الحركة');
+          return;
+        }
+      }
+
+      state.motionEventReceived = false;
+      window.addEventListener('devicemotion', handleDeviceMotion);
+      state.phoneSensorActive = true;
+      btn.textContent = 'إيقاف حساس الهاتف';
+      btn.className = 'mt-3 w-full rounded-2xl bg-rose-600 px-4 py-3.5 text-sm font-extrabold text-white shadow-sm transition hover:bg-rose-700 active:scale-[0.98]';
+      statusEl.textContent = 'مفعّل — هزّ الهاتف أو أسقطه بلطف فوق وسادة لتجربة الكشف!';
+      dot.className = 'h-3 w-3 shrink-0 rounded-full bg-emerald-500 animate-pulse';
+      diag.textContent = 'التشخيص: جاري انتظار إشارات المستشعر...';
+      diag.className = 'mt-2 text-[11px] font-bold leading-snug text-amber-700';
+
+      clearTimeout(state.motionDiagTimer);
+      state.motionDiagTimer = setTimeout(() => {
+        if (state.phoneSensorActive && !state.motionEventReceived) {
+          diag.textContent = '⚠️ لم تصل أي قراءة حركة! غالباً نافذة المعاينة المدمجة (Preview/WebView) تمنع الحساس — احفظ ملف fallshield.html وافتحه مباشرة في Chrome.';
+          diag.className = 'mt-2 text-[11px] font-bold leading-snug text-rose-700';
+        }
+      }, 2200);
+    }
+
+    function renderBand() {
+      document.getElementById('metric-accel').innerHTML = `${state.accelMag.toFixed(1)} <span class="text-[10px] font-semibold">m/s²</span>`;
+      document.getElementById('metric-hr').innerHTML = `${state.hr} <span class="text-[10px] font-semibold">BPM</span>`;
+      document.getElementById('metric-tilt').textContent = state.tilt;
+      document.getElementById('band-motion-pill').textContent = state.motionLabel;
+      const title = document.getElementById('band-status-title');
+      if (state.alertActive) {
+        title.textContent = 'سقوط مؤكد — إنذار نشط';
+        title.className = 'text-lg font-extrabold text-rose-600 sm:text-xl';
+      } else if (state.countdown > 0) {
+        title.textContent = 'تم رصد صدمة — عدّ تنازلي';
+        title.className = 'text-lg font-extrabold text-amber-600 sm:text-xl';
+      } else {
+        title.textContent = 'مستقر — مراقبة نشطة';
+        title.className = 'text-lg font-extrabold text-emerald-700 sm:text-xl';
+      }
+      document.getElementById('global-alert-bar').classList.toggle('hidden', !state.alertActive);
+      document.getElementById('global-alert-bar').classList.toggle('flex', state.alertActive);
+    }
+
+    function startFallCountdown(source = 'محاكاة يدوية') {
+      if (countdownInterval) clearInterval(countdownInterval);
+      state.alertActive = false;
+      state.countdown = 15;
+      state.tilt = 'أفقي';
+      state.motionLabel = 'تم رصد صدمة';
+      state.hr = 109;
+      renderBand();
+      playAlertBeep();
+
+      const panel = document.getElementById('countdown-panel');
+      const numEl = document.getElementById('countdown-number');
+      panel.classList.remove('hidden');
+      numEl.textContent = '15';
+      switchTab('band');
+      showToast(`بدأ العد التنازلي 15 ثانية (${source})`);
+
+      countdownInterval = setInterval(() => {
+        state.countdown -= 1;
+        numEl.textContent = String(Math.max(0, state.countdown));
+        if (state.countdown <= 0) {
+          clearInterval(countdownInterval);
+          countdownInterval = null;
+          panel.classList.add('hidden');
+          confirmFallAlert(source);
+        }
+      }, 1000);
+    }
+
+    function cancelFallCountdown(source = 'أنا بخير — إلغاء الإنذار') {
+      if (countdownInterval) {
+        clearInterval(countdownInterval);
+        countdownInterval = null;
+      }
+      state.countdown = 0;
+      state.alertActive = false;
+      state.tilt = 'قائم';
+      state.motionLabel = 'أُلغي (المسن بخير)';
+      state.hr = 76;
+      document.getElementById('countdown-panel').classList.add('hidden');
+
+      state.incidents.unshift({
+        id: String(Date.now()),
+        kind: 'cancelled',
+        label: 'إنذار ملغى',
+        dateTime: new Date().toLocaleString('ar-DZ', { hour: '2-digit', minute: '2-digit' }),
+        accel: Number(state.accelMag.toFixed(1)),
+        hr: state.hr,
+        note: source,
+      });
+      saveIncidents();
+      renderBand();
+      renderDoctor();
+      showToast('تم إلغاء الإنذار وحفظه في السجل');
+    }
+
+    function refreshLiveGPS() {
+      return new Promise((resolve) => {
+        if (!navigator.geolocation) { resolve(null); return; }
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            state.liveCoords = { lat: pos.coords.latitude.toFixed(4), lon: pos.coords.longitude.toFixed(4) };
+            resolve(state.liveCoords);
+          },
+          () => resolve(null),
+          { enableHighAccuracy: true, timeout: 4000 }
+        );
+      });
+    }
+
+    function renderAutoDispatchCard() {
+      const card = document.getElementById('auto-dispatch-card');
+      const title = document.getElementById('auto-dispatch-title');
+      const timeEl = document.getElementById('auto-dispatch-time');
+      const detail = document.getElementById('auto-dispatch-detail');
+      if (state.autoDispatchStatus === 'idle') { card.classList.add('hidden'); return; }
+      card.classList.remove('hidden');
+      if (state.autoDispatchStatus === 'sending') {
+        card.className = 'mt-3 rounded-2xl border border-amber-300 bg-amber-50 p-3.5 text-xs';
+        title.className = 'font-extrabold text-amber-900';
+        title.textContent = '⏳ جاري الإرسال التلقائي إلى خادم الإشعارات...';
+        timeEl.textContent = 'الآن';
+        detail.textContent = '(محاكاة للخادم الخلفي في النسخة التجريبية — Production Backend)';
+      } else {
+        card.className = 'mt-3 rounded-2xl border-2 border-emerald-300 bg-emerald-50 p-3.5 text-xs';
+        title.className = 'font-extrabold text-emerald-900';
+        title.textContent = 'تم إرسال التنبيه التلقائي إلى المرافق ✅';
+        timeEl.textContent = state.autoDispatchTime;
+        detail.textContent = '(محاكاة للخادم الخلفي في النسخة التجريبية — Production Backend)';
+      }
+    }
+
+    function runSimulatedAutoDispatch() {
+      if (autoDispatchTimer) clearTimeout(autoDispatchTimer);
+      state.autoDispatchStatus = 'sending';
+      state.autoDispatchTime = '';
+      renderAutoDispatchCard();
+      autoDispatchTimer = setTimeout(() => {
+        state.autoDispatchStatus = 'sent';
+        state.autoDispatchTime = new Date().toLocaleTimeString('ar-DZ', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        renderAutoDispatchCard();
+      }, 1500);
+    }
+
+    async function confirmFallAlert(source = 'تأكيد السقوط') {
+      if (countdownInterval) {
+        clearInterval(countdownInterval);
+        countdownInterval = null;
+        document.getElementById('countdown-panel').classList.add('hidden');
+      }
+      state.countdown = 0;
+      state.alertActive = true;
+      state.tilt = 'أفقي (ثابت)';
+      state.motionLabel = 'سقوط مؤكد';
+      state.hr = 112;
+      playAlertBeep();
+      await refreshLiveGPS();
+
+      state.incidents.unshift({
+        id: String(Date.now()),
+        kind: 'confirmed',
+        label: 'سقوط مؤكد',
+        dateTime: new Date().toLocaleString('ar-DZ', { hour: '2-digit', minute: '2-digit' }),
+        accel: Number(state.accelMag.toFixed(1)),
+        hr: state.hr,
+        note: `${state.patient.location} (${source})`,
+      });
+      saveIncidents();
+      renderBand();
+      renderEmergencyPreview();
+      renderDoctor();
+      switchTab('emergency');
+      runSimulatedAutoDispatch();
+    }
+
+    function buildSosLinks() {
+      const p = state.patient;
+      const lat = state.liveCoords ? state.liveCoords.lat : '35.7373';
+      const lon = state.liveCoords ? state.liveCoords.lon : '0.5560';
+      const nowStr = new Date().toLocaleTimeString('ar-DZ', { hour: '2-digit', minute: '2-digit' });
+      const msg = [
+        state.alertActive ? '🚨 سقوط مؤكد — FallShield Band' : 'ℹ️ معاينة تنبيه — FallShield Band',
+        `المسن: ${p.name} (${p.blood})`,
+        `الوقت: ${nowStr}`,
+        `الموقع: ${p.location}`,
+        `GPS: https://maps.google.com/?q=${lat},${lon}`,
+        `التسارع: ${state.accelMag.toFixed(1)} m/s² | النبض: ${state.hr} BPM`,
+        `الأمراض: ${p.conditions}`,
+        `الأدوية: ${p.meds}`,
+        `الحساسية: ${p.allergies}`,
+      ].join('\n');
+
+      const phoneClean = (p.phone || '').replace(/\s+/g, '');
+      const waPhone = phoneClean.startsWith('0') ? '213' + phoneClean.slice(1) : phoneClean.replace('+', '');
+      const encoded = encodeURIComponent(msg);
+      return {
+        msg,
+        lat,
+        lon,
+        smsUrl: `sms:${phoneClean}?body=${encoded}`,
+        waUrl: `https://wa.me/${waPhone}?text=${encoded}`,
+        callUrl: `tel:${phoneClean}`,
+      };
+    }
+
+    function renderEmergencyPreview() {
+      const links = buildSosLinks();
+      document.getElementById('sos-coords').textContent = `${links.lat}, ${links.lon}`;
+      document.getElementById('sos-message-preview').textContent = links.msg;
+      const badge = document.getElementById('sos-badge');
+      const card = document.getElementById('sos-status-card');
+      if (state.alertActive) {
+        badge.textContent = 'تنبيه نشط — بانتظار المرافق';
+        badge.className = 'rounded-full bg-rose-100 px-3 py-1 text-xs font-extrabold text-rose-800';
+        card.className = 'rounded-3xl border-2 border-rose-500 bg-white p-4 shadow-md sm:p-5';
+      } else {
+        badge.textContent = 'معاينة جاهزة — لا يوجد سقوط نشط';
+        badge.className = 'rounded-full bg-teal-100 px-3 py-1 text-xs font-extrabold text-teal-800';
+        card.className = 'rounded-3xl border-2 border-teal-200 bg-white p-4 shadow-sm sm:p-5';
+      }
+      renderAutoDispatchCard();
+    }
+
+    function renderDoctor() {
+      const total = state.incidents.length;
+      const confirmed = state.incidents.filter((i) => i.kind === 'confirmed').length;
+      const cancelled = state.incidents.filter((i) => i.kind === 'cancelled').length;
+      document.getElementById('stat-total').textContent = String(total);
+      document.getElementById('stat-confirmed').textContent = String(confirmed);
+      document.getElementById('stat-cancelled').textContent = String(cancelled);
+
+      const p = state.patient;
+      document.getElementById('doctor-summary-header').innerHTML =
+        `المريض: <strong>${p.name}</strong> (${p.blood}) — الأمراض: ${p.conditions} — الأدوية: ${p.meds} — الحساسية: ${p.allergies}`;
+
+      const list = document.getElementById('incidents-list');
+      if (!total) {
+        list.innerHTML = '<li class="rounded-2xl bg-slate-50 p-4 text-center text-xs font-bold text-slate-400">لا توجد أحداث مسجلة بعد.</li>';
+        return;
+      }
+      list.innerHTML = state.incidents.map((item) => {
+        const isConf = item.kind === 'confirmed';
+        return `
+          <li class="rounded-2xl border ${isConf ? 'border-rose-200 bg-rose-50/70' : 'border-teal-100 bg-teal-50/60'} p-3.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-extrabold ${isConf ? 'text-rose-800' : 'text-teal-900'}">${item.label}</span>
+              <span class="text-[11px] font-bold text-slate-500">${item.dateTime}</span>
+            </div>
+            <p class="mt-1 text-xs font-semibold text-slate-700">${item.note}</p>
+            <div class="mt-1.5 flex items-center gap-3 text-[11px] font-bold text-slate-500">
+              <span>التسارع: ${item.accel} m/s²</span>
+              <span>النبض: ${item.hr} BPM</span>
+            </div>
+          </li>
+        `;
+      }).join('');
+    }
+
+    function saveIncidents() {
+      try { localStorage.setItem(STORAGE_KEYS.incidents, JSON.stringify(state.incidents)); } catch (e) {}
+    }
+
+    function loadPatient() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEYS.patient);
+        if (raw) state.patient = { ...state.patient, ...JSON.parse(raw) };
+      } catch (e) {}
+      document.getElementById('p-name').value = state.patient.name;
+      document.getElementById('p-blood').value = state.patient.blood;
+      document.getElementById('p-phone').value = state.patient.phone;
+      document.getElementById('p-location').value = state.patient.location;
+      document.getElementById('p-conditions').value = state.patient.conditions;
+      document.getElementById('p-meds').value = state.patient.meds;
+      document.getElementById('p-allergies').value = state.patient.allergies;
+    }
+
+    function savePatient() {
+      state.patient = {
+        name: document.getElementById('p-name').value.trim() || 'الحاج ميلود',
+        blood: document.getElementById('p-blood').value,
+        phone: document.getElementById('p-phone').value.trim(),
+        location: document.getElementById('p-location').value.trim() || 'غليزان — برمادية',
+        conditions: document.getElementById('p-conditions').value.trim() || 'لا يوجد',
+        meds: document.getElementById('p-meds').value.trim() || 'لا يوجد',
+        allergies: document.getElementById('p-allergies').value.trim() || 'لا يوجد',
+      };
+      try { localStorage.setItem(STORAGE_KEYS.patient, JSON.stringify(state.patient)); } catch (e) {}
+      renderEmergencyPreview();
+      renderDoctor();
+      showToast('تم حفظ بطاقة المسن ✓');
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      try {
+        const rawInc = localStorage.getItem(STORAGE_KEYS.incidents);
+        state.incidents = rawInc ? JSON.parse(rawInc) : [...SAMPLE_INCIDENTS];
+      } catch (e) {
+        state.incidents = [...SAMPLE_INCIDENTS];
+      }
+
+      loadPatient();
+      updateSensitivityUI();
+      renderBand();
+      renderEmergencyPreview();
+      renderDoctor();
+      setAppMode('demo');
+
+      document.getElementById('btn-ble-connect').addEventListener('click', connectBluetoothBand);
+      document.getElementById('btn-ble-info').addEventListener('click', () => {
+        const m = document.getElementById('ble-modal');
+        m.classList.remove('hidden'); m.classList.add('flex');
+      });
+      document.getElementById('btn-close-ble-modal').addEventListener('click', () => {
+        const m = document.getElementById('ble-modal');
+        m.classList.add('hidden'); m.classList.remove('flex');
+      });
+
+      document.getElementById('mode-real-btn').addEventListener('click', () => setAppMode('real'));
+      document.getElementById('mode-demo-btn').addEventListener('click', () => setAppMode('demo'));
+
+      document.querySelectorAll('.nav-btn').forEach((btn) => btn.addEventListener('click', () => switchTab(btn.dataset.tab)));
+      document.querySelectorAll('.role-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const map = { band: 'band', companion: 'emergency', doctor: 'doctor' };
+          switchTab(map[btn.dataset.role]);
+        });
+      });
+
+      document.getElementById('btn-toggle-phone-sensor').addEventListener('click', togglePhoneSensor);
+      document.querySelectorAll('.sens-preset-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.sensitivityThreshold = Number(btn.dataset.sens);
+          document.getElementById('sensitivity-slider').value = String(state.sensitivityThreshold);
+          updateSensitivityUI();
+        });
+      });
+      document.getElementById('sensitivity-slider').addEventListener('input', (e) => {
+        state.sensitivityThreshold = Number(e.target.value);
+        updateSensitivityUI();
+      });
+      document.getElementById('auto-send-toggle').addEventListener('change', (e) => { state.autoSend = e.target.checked; });
+      document.getElementById('preferred-channel').addEventListener('change', (e) => { state.preferredChannel = e.target.value; });
+
+      document.getElementById('btn-simulate-fall').addEventListener('click', () => startFallCountdown('محاكاة يدوية (SOS)'));
+      document.getElementById('btn-cancel-fall').addEventListener('click', () => cancelFallCountdown('أنا بخير — إلغاء الإنذار'));
+      document.getElementById('btn-confirm-now').addEventListener('click', () => confirmFallAlert('تأكيد السقوط فوراً'));
+
+      document.getElementById('btn-send-wa').addEventListener('click', () => {
+        const links = buildSosLinks();
+        window.open(links.waUrl, '_blank', 'noopener,noreferrer');
+      });
+      document.getElementById('btn-send-sms').addEventListener('click', () => {
+        const links = buildSosLinks();
+        window.open(links.smsUrl, '_blank', 'noopener,noreferrer');
+      });
+      document.getElementById('btn-call-emergency').addEventListener('click', () => {
+        const links = buildSosLinks();
+        window.open(links.callUrl, '_blank', 'noopener,noreferrer');
+      });
+      document.getElementById('btn-copy-report').addEventListener('click', () => {
+        const ta = document.createElement('textarea');
+        ta.value = document.getElementById('sos-message-preview').textContent;
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast('تم النسخ ✓');
+        } catch (e) {
+          showToast('تعذر النسخ');
+        }
+        document.body.removeChild(ta);
+      });
+
+      document.getElementById('btn-reset-alert').addEventListener('click', () => {
+        if (autoDispatchTimer) clearTimeout(autoDispatchTimer);
+        state.autoDispatchStatus = 'idle';
+        state.alertActive = false;
+        state.tilt = 'قائم';
+        state.motionLabel = 'حركة طبيعية';
+        renderBand();
+        renderEmergencyPreview();
+        showToast('تمت إعادة ضبط التنبيه');
+      });
+
+      document.getElementById('btn-save-patient').addEventListener('click', savePatient);
+      document.getElementById('btn-clear-incidents').addEventListener('click', () => {
+        state.incidents = [];
+        saveIncidents();
+        renderDoctor();
+        showToast('تم مسح السجل');
+      });
+    });
+
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>
